@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Media Monitoring Dashboard</title>
+  
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <!-- DataTables Bootstrap 5 CSS -->
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+  <!-- DateRangePicker CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.css" rel="stylesheet">
+  
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+    }
+
+    .navbar-brand {
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .card-stat {
+      border: none;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.1);
+      transition: transform 0.15s ease;
+    }
+
+    .card-stat:hover {
+      transform: translateY(-2px);
+    }
+
+    .stat-list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+
+    .stat-list-item:last-child {
+      border-bottom: none;
+    }
+
+    .table-container {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    .filter-box {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 1.25rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      margin-bottom: 1.5rem;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Header Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark py-3">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="#">
+        <i class="bi bi-newspaper text-info fs-4"></i>
+        <span>Media Monitoring Dashboard</span>
+      </a>
+      <div class="ms-auto">
+        <button class="btn btn-success fw-semibold shadow-sm" onclick="triggerBulkIngest()">
+          <i class="bi bi-cloud-arrow-down-fill me-1"></i> Trigger Ingestion (seed_mentions.json)
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container my-4">
+    
+    <!-- Alert Box -->
+    <div id="alertBox" class="alert alert-success alert-dismissible fade show d-none" role="alert">
+      <span id="alertMessage"></span>
+      <button type="button" class="btn-close" onclick="hideAlert()"></button>
+    </div>
+
+    <!-- Top Stats Section -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-6">
+        <div class="card card-stat h-100">
+          <div class="card-header bg-white border-0 pt-3 pb-0">
+            <h6 class="text-uppercase text-muted fw-bold mb-0" style="font-size: 0.75rem; letter-spacing: 0.05em;">
+              <i class="bi bi-pie-chart-fill text-primary me-1"></i> Mentions per Source
+            </h6>
+          </div>
+          <div class="card-body" id="sourceStats">
+            <div class="text-muted small">Loading statistics...</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card card-stat h-100">
+          <div class="card-header bg-white border-0 pt-3 pb-0">
+            <h6 class="text-uppercase text-muted fw-bold mb-0" style="font-size: 0.75rem; letter-spacing: 0.05em;">
+              <i class="bi bi-calendar-event-fill text-success me-1"></i> Mentions per Day
+            </h6>
+          </div>
+          <div class="card-body" id="dayStats">
+            <div class="text-muted small">Loading statistics...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="filter-box">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label small text-muted fw-semibold mb-1">Kata Kunci Search</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" id="qInput" class="form-control border-start-0" placeholder="Cari judul / konten (cth: ringgit, MRT3)...">
+          </div>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small text-muted fw-semibold mb-1">Media Source</label>
+          <select id="sourceSelect" class="form-select">
+            <option value="">Semua Source</option>
+            <option value="The Star">The Star</option>
+            <option value="Malaysiakini">Malaysiakini</option>
+            <option value="New Straits Times">New Straits Times</option>
+            <option value="Twitter">Twitter</option>
+            <option value="Facebook">Facebook</option>
+            <option value="Instagram">Instagram</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small text-muted fw-semibold mb-1">Rentang Tanggal (Date Range)</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light border-end-0"><i class="bi bi-calendar-range text-muted"></i></span>
+            <input type="text" id="daterange" class="form-control border-start-0" placeholder="Pilih Rentang Tanggal..." readonly>
+          </div>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+          <button class="btn btn-primary w-100 fw-semibold" onclick="fetchMentions()">
+            <i class="bi bi-filter me-1"></i> Filter
+          </button>
+          <button class="btn btn-outline-secondary" onclick="resetFilters()" title="Reset Filter">
+            <i class="bi bi-arrow-counterclockwise"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DataTables Card -->
+    <div class="table-container">
+      <div class="table-responsive">
+        <table id="mentionsTable" class="table table-hover align-middle w-100">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 12%;">Source</th>
+              <th style="width: 48%;">Judul & Konten</th>
+              <th style="width: 15%;">Penulis</th>
+              <th style="width: 15%;">Tanggal Publikasi</th>
+              <th style="width: 10%;">Engagement</th>
+            </tr>
+          </thead>
+          <tbody>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- jQuery -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <!-- Bootstrap 5 Bundle JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Moment.js -->
+  <script src="https://cdn.jsdelivr.net/npm/moment@2.30.1/moment.min.js"></script>
+  <!-- DateRangePicker JS -->
+  <script src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
+  <!-- DataTables JS -->
+  <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+
+  <script>
+    const API_BASE_URL = 'http://localhost:3000';
+    let dataTableInstance = null;
+    let selectedFrom = '';
+    let selectedTo = '';
+
+    $(document.body).ready(function() {
+      initDateRangePicker();
+      fetchStats();
+      fetchMentions();
+    });
+
+    // DateRangePicker setup
+    function initDateRangePicker() {
+      $('#daterange').daterangepicker({
+        autoUpdateInput: false,
+        locale: {
+          format: 'YYYY-MM-DD',
+          cancelLabel: 'Reset',
+          applyLabel: 'Terapkan'
+        },
+        ranges: {
+          'Hari Ini': [moment(), moment()],
+          'Kemarin': [moment().subtract(1, 'days'), moment().subtract(1, 'days')],
+          '7 Hari Terakhir': [moment().subtract(6, 'days'), moment()],
+          '30 Hari Terakhir': [moment().subtract(29, 'days'), moment()],
+          'Bulan Ini': [moment().startOf('month'), moment().endOf('month')]
+        }
+      });
+
+      $('#daterange').on('apply.daterangepicker', function(ev, picker) {
+        selectedFrom = picker.startDate.format('YYYY-MM-DD');
+        selectedTo = picker.endDate.format('YYYY-MM-DD');
+        $(this).val(selectedFrom + ' s/d ' + selectedTo);
+        fetchMentions();
+      });
+
+      $('#daterange').on('cancel.daterangepicker', function(ev, picker) {
+        selectedFrom = '';
+        selectedTo = '';
+        $(this).val('');
+        fetchMentions();
+      });
+    }
+
+    function extractArray(responseJson) {
+      if (Array.isArray(responseJson)) return responseJson;
+      if (responseJson && Array.isArray(responseJson.data)) return responseJson.data;
+      if (responseJson && responseJson.data && Array.isArray(responseJson.data.stats)) return responseJson.data.stats;
+      if (responseJson && Array.isArray(responseJson.stats)) return responseJson.stats;
+      return [];
+    }
+
+    // Get stats
+    async function fetchStats() {
+      try {
+        const resSource = await fetch(`${API_BASE_URL}/mentions/stats?group_by=source`);
+        const jsonSource = await resSource.json();
+        const arrSource = extractArray(jsonSource);
+        const sourceHtml = arrSource.map(s =>
+          `<div class="stat-list-item">
+            <span class="fw-medium text-secondary">${s.key || s.source || 'Unknown'}</span>
+            <span class="badge bg-primary-subtle text-primary rounded-pill px-3">${s.count} mentions</span>
+          </div>`
+        ).join('') || '<div class="text-muted small">Belum ada data</div>';
+        $('#sourceStats').html(sourceHtml);
+
+        const resDay = await fetch(`${API_BASE_URL}/mentions/stats?group_by=day`);
+        const jsonDay = await resDay.json();
+        const arrDay = extractArray(jsonDay);
+        const dayHtml = arrDay.map(s =>
+          `<div class="stat-list-item">
+            <span class="fw-medium text-secondary">${s.key || s.date || 'Unknown'}</span>
+            <span class="badge bg-success-subtle text-success rounded-pill px-3">${s.count} mentions</span>
+          </div>`
+        ).join('') || '<div class="text-muted small">Belum ada data</div>';
+        $('#dayStats').html(dayHtml);
+      } catch (e) {
+        console.error('Failed to fetch stats:', e);
+      }
+    }
+
+    // Fetch mentions & update DataTables
+    async function fetchMentions() {
+      const q = $('#qInput').val();
+      const source = $('#sourceSelect').val();
+
+      const params = new URLSearchParams();
+      params.append('limit', '100'); // Fetch all data for DataTables client pagination
+      if (q) params.append('q', q);
+      if (source) params.append('source', source);
+      if (selectedFrom) params.append('from', selectedFrom);
+      if (selectedTo) params.append('to', selectedTo);
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/mentions?${params.toString()}`);
+        const json = await res.json();
+        const arrMentions = extractArray(json);
+
+        renderDataTable(arrMentions);
+      } catch (e) {
+        console.error('Failed to fetch mentions:', e);
+      }
+    }
+
+    // Render DataTables using DataTables API
+    function renderDataTable(mentionsData) {
+      if (!dataTableInstance) {
+        dataTableInstance = $('#mentionsTable').DataTable({
+          pageLength: 10,
+          lengthMenu: [5, 10, 25, 50, 100],
+          language: {
+            search: "Filter tabel:",
+            lengthMenu: "Tampilkan _MENU_ baris",
+            info: "Menampilkan _START_ s/d _END_ dari _TOTAL_ data",
+            paginate: {
+              first: "Awal",
+              last: "Akhir",
+              next: "Next →",
+              previous: "← Prev"
+            },
+            emptyTable: "Tidak ada data ditemukan. Silakan klik tombol <strong>Trigger Ingestion</strong>!"
+          },
+          columns: [
+            { 
+              data: 'source',
+              render: function(data) {
+                const s = (data || '').toLowerCase();
+                let badgeStyle = 'bg-primary-subtle text-primary border-primary-subtle';
+                if (s.includes('twitter')) badgeStyle = 'bg-info-subtle text-info border-info-subtle';
+                if (s.includes('star')) badgeStyle = 'bg-warning-subtle text-warning-emphasis border-warning-subtle';
+                return `<span class="badge border ${badgeStyle}">${data}</span>`;
+              }
+            },
+            { 
+              data: null,
+              render: function(data, type, row) {
+                const title = row.title || '(Tanpa Judul)';
+                const content = row.content || '';
+                return `<strong class="d-block text-dark mb-1">${title}</strong><small class="text-muted d-block text-truncate" style="max-width: 480px;">${content}</small>`;
+              }
+            },
+            { 
+              data: 'author',
+              render: function(data) {
+                return `<small class="text-secondary"><i class="bi bi-person me-1"></i>${data || '-'}</small>`;
+              }
+            },
+            { 
+              data: 'published_at',
+              render: function(data) {
+                const pubDate = data ? new Date(data).toLocaleString('id-ID') : '-';
+                return `<small class="text-muted"><i class="bi bi-clock me-1"></i>${pubDate}</small>`;
+              }
+            },
+            { 
+              data: 'engagement',
+              render: function(data) {
+                return `<span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">❤️ ${data || 0}</span>`;
+              }
+            }
+          ]
+        });
+      }
+
+      dataTableInstance.clear();
+      if (mentionsData && mentionsData.length > 0) {
+        dataTableInstance.rows.add(mentionsData);
+      }
+      dataTableInstance.draw();
+    }
+
+    // Reset Filters
+    function resetFilters() {
+      $('#qInput').val('');
+      $('#sourceSelect').val('');
+      $('#daterange').val('');
+      selectedFrom = '';
+      selectedTo = '';
+      fetchMentions();
+    }
+
+    // Trigger Bulk Ingest
+    async function triggerBulkIngest() {
+      try {
+        const seedRes = await fetch('./seed_mentions.json');
+        if (!seedRes.ok) {
+          alert('File seed_mentions.json tidak ditemukan.');
+          return;
+        }
+        const payload = await seedRes.json();
+
+        const res = await fetch(`${API_BASE_URL}/internal/mentions/bulk`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+
+        const dataObj = result.data || result;
+        const totalReceived = dataObj.totalReceived ?? dataObj.total_received ?? payload.length;
+        const inserted = dataObj.inserted ?? 0;
+        const duplicatesSkipped = dataObj.duplicatesSkipped ?? dataObj.duplicates_skipped ?? 0;
+
+        $('#alertMessage').html(`<strong>Ingestion Berhasil!</strong> Total Diterima: ${totalReceived}, Tersimpan: ${inserted}, Duplikat Dilewati: ${duplicatesSkipped}`);
+        $('#alertBox').removeClass('d-none');
+
+        fetchStats();
+        fetchMentions();
+      } catch (e) {
+        alert('Ingest error: ' + e.message);
+      }
+    }
+
+    function hideAlert() {
+      $('#alertBox').addClass('d-none');
+    }
+  </script>
+</body>
+
+</html>
